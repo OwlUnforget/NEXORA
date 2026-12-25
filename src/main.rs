@@ -3,8 +3,8 @@
 use tao::{
     dpi::{LogicalPosition, LogicalSize},
     event::{Event, WindowEvent},
-    event_loop::{ControlFlow, EventLoop, EventLoopBuilder},
-    window::WindowBuilder,
+    event_loop::{ControlFlow, EventLoopBuilder},
+    window::{Window, WindowBuilder},
 };
 use url::Url;
 use wry::{Rect, WebView, WebViewBuilder};
@@ -16,24 +16,45 @@ const CHROME_HTML: &str = r##"<!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{color-scheme:dark;--bg:#171321;--panel:#211a31;--line:#382b50;--accent:#a879ff;--text:#f4efff;--muted:#a99bbd}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px Segoe UI,Arial,sans-serif;user-select:none}
-.tabs{height:38px;display:flex;align-items:center;padding:5px 10px;gap:7px;background:#120f1b;border-bottom:1px solid var(--line)}
-.tab{height:28px;min-width:150px;max-width:240px;padding:6px 12px;border-radius:8px 8px 0 0;background:var(--panel);color:var(--text);border:1px solid var(--line);border-bottom:0}
-.brand{margin-left:auto;color:var(--muted);font-weight:700;letter-spacing:2px}
-.toolbar{height:58px;display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--bg)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px Segoe UI,Arial,sans-serif;user-select:none;overflow:hidden}
+.tabs{height:42px;display:flex;align-items:center;padding:5px 10px 0;gap:6px;background:#120f1b;border-bottom:1px solid var(--line);overflow:hidden}
+.tab-list{display:flex;align-items:center;gap:5px;min-width:0;overflow-x:auto;scrollbar-width:none;height:100%}.tab-list::-webkit-scrollbar{display:none}
+.tab{height:32px;display:flex;align-items:center;gap:9px;min-width:130px;max-width:230px;padding:0 9px 0 12px;border:1px solid transparent;border-bottom:0;border-radius:9px 9px 0 0;background:#1a1525;color:var(--muted);cursor:pointer}
+.tab.active{background:var(--panel);border-color:var(--line);color:var(--text)}
+.tab-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;text-align:left}
+.tab-close{border:0;background:transparent;color:#a99bbd;border-radius:5px;min-width:20px;height:22px;padding:0;cursor:pointer;font-size:16px}
+.tab-close:hover{background:#49305e;color:white}
+.add-tab{height:28px;min-width:28px;border:0;background:transparent;color:#cdb7ff;border-radius:7px;font-size:20px;cursor:pointer}
+.add-tab:hover{background:#302342}.brand{margin-left:auto;padding:0 10px;color:var(--muted);font-weight:700;letter-spacing:2px;white-space:nowrap}
+.toolbar{height:62px;display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--bg)}
 button{height:34px;min-width:36px;border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--text);font-size:16px;cursor:pointer}
 button:hover{border-color:var(--accent);background:#302342}.address-wrap{display:flex;align-items:center;gap:8px;flex:1;height:38px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:#100d18}
 .lock{color:#b89aff}.address{width:100%;border:0;outline:0;background:transparent;color:var(--text);font:14px Segoe UI,Arial,sans-serif;user-select:text}
 .address::placeholder{color:#897d9b}.go{background:#7044b8;border-color:#8d61d3;padding:0 16px;font-size:13px;font-weight:600}
 </style></head><body>
-<div class="tabs"><div class="tab">✦ &nbsp; New tab</div><div class="brand">NEXORA</div></div>
+<div class="tabs"><div id="tabList" class="tab-list"></div><button class="add-tab" title="Новая вкладка (Ctrl+T)" onclick="send('new_tab')">+</button><div class="brand">NEXORA</div></div>
 <div class="toolbar"><button title="Назад" onclick="send('back')">‹</button><button title="Вперёд" onclick="send('forward')">›</button><button title="Обновить" onclick="send('reload')">↻</button>
 <div class="address-wrap"><span class="lock">✦</span><input id="address" class="address" placeholder="Введите адрес или поисковый запрос" autocomplete="off" spellcheck="false" onkeydown="if(event.key==='Enter')go()"></div>
 <button class="go" onclick="go()">Перейти</button><button title="Домой" onclick="send('home')">⌂</button></div>
 <script>
 function send(value){if(window.ipc)window.ipc.postMessage(value)}
 function go(){const e=document.getElementById('address');if(e.value.trim())send('navigate:'+e.value.trim())}
+function updateTabs(tabs,active){
+ const list=document.getElementById('tabList');list.innerHTML='';
+ tabs.forEach((title,index)=>{
+  const tab=document.createElement('div');tab.className='tab'+(index===active?' active':'');
+  tab.onclick=()=>send('switch_tab:'+index);
+  const label=document.createElement('span');label.className='tab-title';label.textContent=title;tab.appendChild(label);
+  const close=document.createElement('button');close.className='tab-close';close.title='Закрыть вкладку';close.textContent='×';
+  close.onclick=(event)=>{event.stopPropagation();send('close_tab:'+index)};tab.appendChild(close);list.appendChild(tab);
+ });
+}
 </script></body></html>"##;
+
+struct Page {
+    view: WebView,
+    label: String,
+}
 
 fn normalize_target(value: &str) -> String {
     let value = value.trim();
@@ -43,12 +64,60 @@ fn normalize_target(value: &str) -> String {
     format!("https://www.google.com/search?q={}", value.replace(' ', "+"))
 }
 
-fn set_bounds(webview: &WebView, width: f64, height: f64, top: f64) {
-    let content_height = (height - top).max(100.0);
-    let _ = webview.set_bounds(Rect {
-        position: LogicalPosition::new(0.0, top).into(),
-        size: LogicalSize::new(width.max(320.0), content_height).into(),
-    });
+fn label_for_target(target: &str) -> String {
+    Url::parse(target)
+        .ok()
+        .and_then(|url| url.host_str().map(str::to_string))
+        .unwrap_or_else(|| "Новая вкладка".to_string())
+}
+
+fn js_quote(value: &str) -> String {
+    let mut out = String::from("\"");
+    for ch in value.chars() {
+        match ch {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '<' => out.push_str("\\u003c"),
+            '>' => out.push_str("\\u003e"),
+            '&' => out.push_str("\\u0026"),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
+fn update_tab_ui(chrome: &WebView, pages: &[Page], active: usize) {
+    let labels = pages.iter()
+        .map(|page| js_quote(&page.label))
+        .collect::<Vec<_>>()
+        .join(",");
+    let script = format!("updateTabs([{}],{});", labels, active);
+    let _ = chrome.evaluate_script(&script);
+}
+
+fn create_page(
+    window: &Window,
+    proxy: tao::event_loop::EventLoopProxy<String>,
+    target: &str,
+    width: f64,
+    height: f64,
+    visible: bool,
+) -> wry::Result<Page> {
+    let view = WebViewBuilder::new()
+        .with_url(target)
+        .with_visible(visible)
+        .with_bounds(Rect {
+            position: LogicalPosition::new(0.0, CHROME_HEIGHT).into(),
+            size: LogicalSize::new(width.max(320.0), (height - CHROME_HEIGHT).max(100.0)).into(),
+        })
+        .with_ipc_handler(move |request| {
+            let _ = proxy.send_event(request.body().to_string());
+        })
+        .build_as_child(window)?;
+    Ok(Page { view, label: label_for_target(target) })
 }
 
 fn main() -> wry::Result<()> {
@@ -61,6 +130,7 @@ fn main() -> wry::Result<()> {
         .expect("Не удалось создать окно NEXORA");
 
     let proxy = event_loop.create_proxy();
+    let chrome_proxy = proxy.clone();
     let chrome = WebViewBuilder::new()
         .with_html(CHROME_HTML)
         .with_bounds(Rect {
@@ -68,31 +138,76 @@ fn main() -> wry::Result<()> {
             size: LogicalSize::new(1280.0, CHROME_HEIGHT).into(),
         })
         .with_ipc_handler(move |request| {
-            let _ = proxy.send_event(request.body().to_string());
+            let _ = chrome_proxy.send_event(request.body().to_string());
         })
         .build_as_child(&window)?;
 
-    let page = WebViewBuilder::new()
-        .with_url(HOME)
-        .with_bounds(Rect {
-            position: LogicalPosition::new(0.0, CHROME_HEIGHT).into(),
-            size: LogicalSize::new(1280.0, 716.0).into(),
-        })
-        .build_as_child(&window)?;
-
-    let mut webviews = (chrome, page);
+    let first_page = create_page(&window, proxy.clone(), HOME, 1280.0, 820.0, true)?;
+    let mut pages = vec![first_page];
+    let mut active = 0usize;
+    update_tab_ui(&chrome, &pages, active);
     let mut last_size = (1280.0, 820.0);
+
     event_loop.run(move |event, _, control_flow| {
         *control_flow = ControlFlow::Wait;
         match event {
             Event::UserEvent(command) => {
-                if command == "back" { let _ = webviews.1.evaluate_script("history.back()"); }
-                else if command == "forward" { let _ = webviews.1.evaluate_script("history.forward()"); }
-                else if command == "reload" { let _ = webviews.1.evaluate_script("location.reload()"); }
-                else if command == "home" { let _ = webviews.1.load_url(HOME); }
-                else if let Some(target) = command.strip_prefix("navigate:") {
+                if command == "new_tab" {
+                    match create_page(&window, proxy.clone(), HOME, last_size.0, last_size.1, true) {
+                        Ok(page) => {
+                            let _ = pages[active].view.set_visible(false);
+                            pages.push(page);
+                            active = pages.len() - 1;
+                            update_tab_ui(&chrome, &pages, active);
+                            let _ = pages[active].view.focus();
+                        }
+                        Err(error) => eprintln!("Не удалось создать вкладку: {error}"),
+                    }
+                } else if let Some(value) = command.strip_prefix("switch_tab:") {
+                    if let Ok(index) = value.parse::<usize>() {
+                        if index < pages.len() && index != active {
+                            let _ = pages[active].view.set_visible(false);
+                            active = index;
+                            let _ = pages[active].view.set_visible(true);
+                            update_tab_ui(&chrome, &pages, active);
+                            let _ = pages[active].view.focus();
+                        }
+                    }
+                } else if let Some(value) = command.strip_prefix("close_tab:") {
+                    if let Ok(index) = value.parse::<usize>() {
+                        if index < pages.len() {
+                            if pages.len() == 1 {
+                                let _ = pages[0].view.load_url(HOME);
+                                pages[0].label = label_for_target(HOME);
+                            } else {
+                                pages.remove(index);
+                                if index < active { active -= 1; }
+                                else if index == active && active >= pages.len() { active = pages.len() - 1; }
+                                for (i, page) in pages.iter().enumerate() {
+                                    let _ = page.view.set_visible(i == active);
+                                }
+                            }
+                            update_tab_ui(&chrome, &pages, active);
+                            let _ = pages[active].view.focus();
+                        }
+                    }
+                } else if command == "back" {
+                    let _ = pages[active].view.evaluate_script("history.back()");
+                } else if command == "forward" {
+                    let _ = pages[active].view.evaluate_script("history.forward()");
+                } else if command == "reload" {
+                    let _ = pages[active].view.evaluate_script("location.reload()");
+                } else if command == "home" {
+                    let _ = pages[active].view.load_url(HOME);
+                    pages[active].label = label_for_target(HOME);
+                    update_tab_ui(&chrome, &pages, active);
+                } else if let Some(target) = command.strip_prefix("navigate:") {
                     let target = normalize_target(target);
-                    if Url::parse(&target).is_ok() { let _ = webviews.1.load_url(&target); }
+                    if Url::parse(&target).is_ok() {
+                        let _ = pages[active].view.load_url(&target);
+                        pages[active].label = label_for_target(&target);
+                        update_tab_ui(&chrome, &pages, active);
+                    }
                 }
             }
             Event::WindowEvent { event: WindowEvent::Resized(size), .. } => {
@@ -100,11 +215,16 @@ fn main() -> wry::Result<()> {
                 let height = size.height as f64;
                 if (width, height) != last_size {
                     last_size = (width, height);
-                    let _ = webviews.0.set_bounds(Rect {
+                    let _ = chrome.set_bounds(Rect {
                         position: LogicalPosition::new(0.0, 0.0).into(),
                         size: LogicalSize::new(width, CHROME_HEIGHT).into(),
                     });
-                    set_bounds(&webviews.1, width, height, CHROME_HEIGHT);
+                    for page in &pages {
+                        let _ = page.view.set_bounds(Rect {
+                            position: LogicalPosition::new(0.0, CHROME_HEIGHT).into(),
+                            size: LogicalSize::new(width.max(320.0), (height - CHROME_HEIGHT).max(100.0)).into(),
+                        });
+                    }
                 }
             }
             Event::WindowEvent { event: WindowEvent::CloseRequested, .. } => *control_flow = ControlFlow::Exit,
