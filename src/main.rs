@@ -7,7 +7,7 @@ use tao::{
     window::{Window, WindowBuilder},
 };
 use url::Url;
-use wry::{Rect, WebView, WebViewBuilder};
+use wry::{NewWindowResponse, Rect, WebView, WebViewBuilder};
 
 const CHROME_HEIGHT: f64 = 104.0;
 const HOME: &str = "https://www.google.com";
@@ -61,6 +61,8 @@ function updateTabs(tabs,active){
 struct Page {
     view: WebView,
     label: String,
+    id: usize,
+    url: String,
 }
 
 fn normalize_target(value: &str) -> String {
@@ -112,9 +114,26 @@ fn create_page(
     width: f64,
     height: f64,
     visible: bool,
+    page_id: usize,
 ) -> wry::Result<Page> {
+    let title_proxy = proxy.clone();
+    let load_proxy = proxy.clone();
+    let new_window_proxy = proxy.clone();
     let view = WebViewBuilder::new()
         .with_url(target)
+        .with_initialization_script("window.addEventListener('keydown',e=>{if(!e.ctrlKey)return;const k=e.key.toLowerCase();if(['t','w','r','d','h'].includes(k)){e.preventDefault();e.stopPropagation();window.ipc&&window.ipc.postMessage('shortcut:'+k)}},true);")
+        .with_document_title_changed_handler(move |title| {
+            let _ = title_proxy.send_event(format!("page_title:{}:{}", page_id, title));
+        })
+        .with_on_page_load_handler(move |event, url| {
+            if matches!(event, wry::PageLoadEvent::Started) {
+                let _ = load_proxy.send_event(format!("page_url:{}:{}", page_id, url));
+            }
+        })
+        .with_new_window_req_handler(move |url, _| {
+            let _ = new_window_proxy.send_event(format!("new_window:{}", url));
+            NewWindowResponse::Deny
+        })
         .with_visible(visible)
         .with_bounds(Rect {
             position: LogicalPosition::new(0.0, CHROME_HEIGHT).into(),
@@ -124,7 +143,7 @@ fn create_page(
             let _ = proxy.send_event(request.body().to_string());
         })
         .build_as_child(window)?;
-    Ok(Page { view, label: label_for_target(target) })
+    Ok(Page { view, label: label_for_target(target), id: page_id, url: target.to_string() })
 }
 
 fn main() -> wry::Result<()> {
@@ -149,7 +168,8 @@ fn main() -> wry::Result<()> {
         })
         .build_as_child(&window)?;
 
-    let first_page = create_page(&window, proxy.clone(), HOME, 1280.0, 820.0, true)?;
+    let first_page = create_page(&window, proxy.clone(), HOME, 1280.0, 820.0, true, 0)?;
+    let mut next_page_id = 1usize;
     let mut pages = vec![first_page];
     let mut active = 0usize;
     update_tab_ui(&chrome, &pages, active);
@@ -160,8 +180,9 @@ fn main() -> wry::Result<()> {
         match event {
             Event::UserEvent(command) => {
                 if command == "new_tab" {
-                    match create_page(&window, proxy.clone(), HOME, last_size.0, last_size.1, true) {
+                    match create_page(&window, proxy.clone(), HOME, last_size.0, last_size.1, true, next_page_id) {
                         Ok(page) => {
+                            next_page_id += 1;
                             let _ = pages[active].view.set_visible(false);
                             pages.push(page);
                             active = pages.len() - 1;
