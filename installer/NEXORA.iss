@@ -1,5 +1,5 @@
 #define AppName "NEXORA"
-#define AppVersion "0.1.0"
+#define AppVersion "0.2.0"
 #define AppPublisher "NEXORA"
 #define AppExeName "NEXORA.exe"
 
@@ -14,7 +14,7 @@ UninstallDisplayIcon={app}\{#AppExeName}
 ArchitecturesInstallIn64BitMode=x64
 ArchitecturesAllowed=x64
 OutputDir=..\dist
-OutputBaseFilename=NEXORA-Setup-0.1.0-x64
+OutputBaseFilename=NEXORA-Setup-0.2.0-x64
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
