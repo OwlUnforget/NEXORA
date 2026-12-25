@@ -105,6 +105,10 @@ fn update_tab_ui(chrome: &WebView, pages: &[Page], active: usize) {
         .join(",");
     let script = format!("updateTabs([{}],{});", labels, active);
     let _ = chrome.evaluate_script(&script);
+    if let Some(page) = pages.get(active) {
+        let sync = format!("syncPage({},{});", js_quote(&page.url), js_quote(&page.label));
+        let _ = chrome.evaluate_script(&sync);
+    }
 }
 
 fn create_page(
