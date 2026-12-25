@@ -7,7 +7,7 @@ use tao::{
     window::WindowBuilder,
 };
 use url::Url;
-use wry::{webview::WebView, Rect, WebViewBuilder};
+use wry::{Rect, WebView, WebViewBuilder};
 
 const CHROME_HEIGHT: f64 = 104.0;
 const HOME: &str = "https://www.google.com";
@@ -62,7 +62,7 @@ fn main() -> wry::Result<()> {
 
     let proxy = event_loop.create_proxy();
     let chrome = WebViewBuilder::new()
-        .with_html(CHROME_HTML)?
+        .with_html(CHROME_HTML)
         .with_bounds(Rect {
             position: LogicalPosition::new(0.0, 0.0).into(),
             size: LogicalSize::new(1280.0, CHROME_HEIGHT).into(),
@@ -73,7 +73,7 @@ fn main() -> wry::Result<()> {
         .build_as_child(&window)?;
 
     let page = WebViewBuilder::new()
-        .with_url(HOME)?
+        .with_url(HOME)
         .with_bounds(Rect {
             position: LogicalPosition::new(0.0, CHROME_HEIGHT).into(),
             size: LogicalSize::new(1280.0, 716.0).into(),
