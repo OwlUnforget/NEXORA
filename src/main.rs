@@ -191,6 +191,55 @@ fn main() -> wry::Result<()> {
                         }
                         Err(error) => eprintln!("Не удалось создать вкладку: {error}"),
                     }
+                } else if command == "close_active" {
+                    let _ = proxy.send_event(format!("close_tab:{}", active));
+                } else if let Some(key) = command.strip_prefix("shortcut:") {
+                    match key {
+                        "t" => { let _ = proxy.send_event("new_tab".to_string()); }
+                        "w" => { let _ = proxy.send_event(format!("close_tab:{}", active)); }
+                        "r" => { let _ = pages[active].view.evaluate_script("location.reload()"); }
+                        "d" => { let _ = chrome.evaluate_script("toggleBookmark()"); }
+                        "h" => { let _ = chrome.evaluate_script("togglePanel()"); }
+                        _ => {}
+                    }
+                } else if let Some(target) = command.strip_prefix("new_window:") {
+                    let target = if Url::parse(target).is_ok() { target.to_string() } else { HOME.to_string() };
+                    match create_page(&window, proxy.clone(), &target, last_size.0, last_size.1, true, next_page_id) {
+                        Ok(page) => {
+                            next_page_id += 1;
+                            let _ = pages[active].view.set_visible(false);
+                            pages.push(page);
+                            active = pages.len() - 1;
+                            update_tab_ui(&chrome, &pages, active);
+                            let _ = pages[active].view.focus();
+                        }
+                        Err(error) => eprintln!("Не удалось открыть ссылку в новой вкладке: {error}"),
+                    }
+                } else if let Some(value) = command.strip_prefix("page_title:") {
+                    if let Some((id, title)) = value.split_once(':') {
+                        if let Ok(id) = id.parse::<usize>() {
+                            if let Some(index) = pages.iter().position(|p| p.id == id) {
+                                pages[index].label = if title.trim().is_empty() { label_for_target(&pages[index].url) } else { title.to_string() };
+                                if index == active {
+                                    let script = format!("syncPage({},{});", js_quote(&pages[index].url), js_quote(&pages[index].label));
+                                    let _ = chrome.evaluate_script(&script);
+                                    update_tab_ui(&chrome, &pages, active);
+                                }
+                            }
+                        }
+                    }
+                } else if let Some(value) = command.strip_prefix("page_url:") {
+                    if let Some((id, url)) = value.split_once(':') {
+                        if let Ok(id) = id.parse::<usize>() {
+                            if let Some(index) = pages.iter().position(|p| p.id == id) {
+                                pages[index].url = url.to_string();
+                                if index == active {
+                                    let script = format!("syncPage({},{});", js_quote(&pages[index].url), js_quote(&pages[index].label));
+                                    let _ = chrome.evaluate_script(&script);
+                                }
+                            }
+                        }
+                    }
                 } else if let Some(value) = command.strip_prefix("switch_tab:") {
                     if let Ok(index) = value.parse::<usize>() {
                         if index < pages.len() && index != active {
