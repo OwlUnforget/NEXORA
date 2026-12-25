@@ -156,8 +156,15 @@ fn main() -> wry::Result<()> {
         .with_title("NEXORA")
         .with_inner_size(LogicalSize::new(1280.0, 820.0))
         .with_min_inner_size(LogicalSize::new(720.0, 480.0))
+        .with_maximized(true)
         .build(&event_loop)
         .expect("Не удалось создать окно NEXORA");
+
+    // Tao reports window sizes in physical pixels. Wry child bounds below
+    // are logical coordinates, so convert once using the current DPI scale.
+    let initial_size = window.inner_size().to_logical::<f64>(window.scale_factor());
+    let initial_width = initial_size.width;
+    let initial_height = initial_size.height;
 
     let proxy = event_loop.create_proxy();
     let chrome_proxy = proxy.clone();
@@ -165,19 +172,19 @@ fn main() -> wry::Result<()> {
         .with_html(CHROME_HTML)
         .with_bounds(Rect {
             position: LogicalPosition::new(0.0, 0.0).into(),
-            size: LogicalSize::new(1280.0, CHROME_HEIGHT).into(),
+            size: LogicalSize::new(initial_width, CHROME_HEIGHT).into(),
         })
         .with_ipc_handler(move |request| {
             let _ = chrome_proxy.send_event(request.body().to_string());
         })
         .build_as_child(&window)?;
 
-    let first_page = create_page(&window, proxy.clone(), HOME, 1280.0, 820.0, true, 0)?;
+    let first_page = create_page(&window, proxy.clone(), HOME, initial_width, initial_height, true, 0)?;
     let mut next_page_id = 1usize;
     let mut pages = vec![first_page];
     let mut active = 0usize;
     update_tab_ui(&chrome, &pages, active);
-    let mut last_size = (1280.0, 820.0);
+    let mut last_size = (initial_width, initial_height);
 
     event_loop.run(move |event, _, control_flow| {
         *control_flow = ControlFlow::Wait;
@@ -295,8 +302,11 @@ fn main() -> wry::Result<()> {
                 }
             }
             Event::WindowEvent { event: WindowEvent::Resized(size), .. } => {
-                let width = size.width as f64;
-                let height = size.height as f64;
+                // WindowEvent::Resized contains physical pixels. Convert to
+                // logical coordinates before passing bounds to WebView2.
+                let logical_size = size.to_logical::<f64>(window.scale_factor());
+                let width = logical_size.width;
+                let height = logical_size.height;
                 if (width, height) != last_size {
                     last_size = (width, height);
                     let _ = chrome.set_bounds(Rect {
