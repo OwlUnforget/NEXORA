@@ -260,6 +260,7 @@ fn main() -> wry::Result<()> {
                             if pages.len() == 1 {
                                 let _ = pages[0].view.load_url(HOME);
                                 pages[0].label = label_for_target(HOME);
+                                pages[0].url = HOME.to_string();
                             } else {
                                 pages.remove(index);
                                 if index < active { active -= 1; }
@@ -281,12 +282,14 @@ fn main() -> wry::Result<()> {
                 } else if command == "home" {
                     let _ = pages[active].view.load_url(HOME);
                     pages[active].label = label_for_target(HOME);
+                    pages[active].url = HOME.to_string();
                     update_tab_ui(&chrome, &pages, active);
                 } else if let Some(target) = command.strip_prefix("navigate:") {
                     let target = normalize_target(target);
                     if Url::parse(&target).is_ok() {
                         let _ = pages[active].view.load_url(&target);
                         pages[active].label = label_for_target(&target);
+                        pages[active].url = target.clone();
                         update_tab_ui(&chrome, &pages, active);
                     }
                 }
