@@ -42,11 +42,11 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: NEXORA-Setup-x64
-          path: dist/NEXORA-Setup-0.1.0-x64.exe
+          path: dist/NEXORA-Setup-0.2.0-x64.exe
           if-no-files-found: error
 
       - name: Publish GitHub release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/NEXORA-Setup-0.1.0-x64.exe
+          files: dist/NEXORA-Setup-0.2.0-x64.exe
