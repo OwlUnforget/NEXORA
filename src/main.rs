@@ -59,6 +59,34 @@ function updateTabs(tabs,active){
 }
 </script></body></html>"##;
 
+
+const START_HTML: &str = r##"<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NEXORA — Главная</title>
+<style>
+:root{color-scheme:dark;--bg:#100d18;--panel:#1c1728;--line:#352746;--accent:#a879ff;--text:#f6f1ff;--muted:#a99bbd}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 30%,#302044 0%,#171222 42%,#100d18 78%);color:var(--text);font:16px "Segoe UI",Arial,sans-serif;display:flex;align-items:center;justify-content:center;user-select:none}
+main{width:min(760px,calc(100% - 36px));text-align:center;margin:40px auto}.logo{font-size:clamp(42px,8vw,68px);font-weight:800;letter-spacing:9px;color:#e9dcff;text-shadow:0 0 32px #9b65ff55}.tagline{color:var(--muted);margin:8px 0 34px;font-size:15px}
+form{display:flex;gap:10px;padding:8px;background:#100d18;border:1px solid #59416f;border-radius:16px;box-shadow:0 12px 45px #0005}input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--text);font:16px "Segoe UI",Arial;padding:8px 12px;user-select:text}input::placeholder{color:#897d9b}button{border:0;border-radius:11px;background:#784cbd;color:white;padding:0 22px;font-weight:600;font-size:14px;cursor:pointer}button:hover{background:#9063d5}
+h2{font-size:13px;color:var(--muted);font-weight:600;text-align:left;margin:38px 0 14px 4px}.shortcuts{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.shortcut{min-height:88px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;background:#211a30;border:1px solid var(--line);border-radius:14px;color:var(--text);cursor:pointer}.shortcut:hover{border-color:var(--accent);background:#2b203d}.symbol{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:#382750;color:#d8c2ff;font-size:18px;font-weight:700}.shortcut span:last-child{font-size:13px}
+.footer{margin-top:34px;color:#756984;font-size:12px}
+@media(max-width:520px){.shortcuts{grid-template-columns:repeat(2,1fr)}form{gap:5px}button{padding:0 14px}}
+</style></head><body><main>
+<div class="logo">NEXORA</div><div class="tagline">Ваш интернет. Просто и удобно.</div>
+<form onsubmit="event.preventDefault();search()"><input id="q" aria-label="Поиск или адрес сайта" placeholder="Найти в интернете или ввести адрес сайта" autocomplete="off" autofocus><button type="submit">Найти</button></form>
+<h2>БЫСТРЫЙ ДОСТУП</h2><div class="shortcuts">
+<div class="shortcut" onclick="openSite('https://www.google.com')"><span class="symbol">G</span><span>Google</span></div>
+<div class="shortcut" onclick="openSite('https://www.youtube.com')"><span class="symbol">▶</span><span>YouTube</span></div>
+<div class="shortcut" onclick="openSite('https://wikipedia.org')"><span class="symbol">W</span><span>Wikipedia</span></div>
+<div class="shortcut" onclick="openSite('https://github.com')"><span class="symbol">⌘</span><span>GitHub</span></div>
+</div><div class="footer">NEXORA Browser · Быстрый старт</div></main>
+<script>
+function send(v){if(window.ipc)window.ipc.postMessage(v)}
+function search(){const v=document.getElementById('q').value.trim();if(v)send('navigate:'+v)}
+function openSite(url){send('navigate:'+url)}
+document.getElementById('q').addEventListener('keydown',e=>{if(e.key==='Enter')search()});
+</script></body></html>"##;
+
 struct Page {
     view: WebView,
     label: String,
@@ -124,14 +152,13 @@ fn create_page(
     let title_proxy = proxy.clone();
     let load_proxy = proxy.clone();
     let new_window_proxy = proxy.clone();
-    let view = WebViewBuilder::new()
-        .with_url(target)
+    let builder = WebViewBuilder::new()
         .with_initialization_script("window.addEventListener('keydown',e=>{if(!e.ctrlKey)return;const k=e.key.toLowerCase();if(['t','w','r','d','h'].includes(k)){e.preventDefault();e.stopPropagation();window.ipc&&window.ipc.postMessage('shortcut:'+k)}},true);")
         .with_document_title_changed_handler(move |title| {
             let _ = title_proxy.send_event(format!("page_title:{}:{}", page_id, title));
         })
         .with_on_page_load_handler(move |event, url| {
-            if matches!(event, wry::PageLoadEvent::Started) {
+            if matches!(event, wry::PageLoadEvent::Started) && url != "about:blank" {
                 let _ = load_proxy.send_event(format!("page_url:{}:{}", page_id, url));
             }
         })
@@ -146,8 +173,9 @@ fn create_page(
         })
         .with_ipc_handler(move |request| {
             let _ = proxy.send_event(request.body().to_string());
-        })
-        .build_as_child(window)?;
+        });
+    let builder = if target == HOME { builder.with_html(START_HTML) } else { builder.with_url(target) };
+    let view = builder.build_as_child(window)?;
     Ok(Page { view, label: label_for_target(target), id: page_id, url: target.to_string() })
 }
 
@@ -288,7 +316,7 @@ fn main() -> wry::Result<()> {
                 } else if command == "reload" {
                     let _ = pages[active].view.evaluate_script("location.reload()");
                 } else if command == "home" {
-                    let _ = pages[active].view.load_url(HOME);
+                    let _ = pages[active].view.load_html(START_HTML);
                     pages[active].label = label_for_target(HOME);
                     pages[active].url = HOME.to_string();
                     update_tab_ui(&chrome, &pages, active);
