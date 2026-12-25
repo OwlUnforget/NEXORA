@@ -21,6 +21,12 @@ const CHROME_HTML: &str = r##"<!doctype html>
 .tab-list{display:flex;align-items:center;gap:5px;min-width:0;overflow-x:auto;scrollbar-width:none;height:100%}.tab-list::-webkit-scrollbar{display:none}
 .tab{height:32px;display:flex;align-items:center;gap:9px;min-width:130px;max-width:230px;padding:0 9px 0 12px;border:1px solid transparent;border-bottom:0;border-radius:9px 9px 0 0;background:#1a1525;color:var(--muted);cursor:pointer}
 .tab.active{background:var(--panel);border-color:var(--line);color:var(--text)}
+.tab,button,.address-wrap{transition:background-color .16s ease,border-color .16s ease,color .16s ease,box-shadow .16s ease}
+.tab{transition:background-color .16s ease,border-color .16s ease,color .16s ease}
+button:active,.shortcut:active{transform:scale(.97)}
+button:focus-visible,.tab:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+
 .tab-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;text-align:left}
 .tab-close{border:0;background:transparent;color:#a99bbd;border-radius:5px;min-width:20px;height:22px;padding:0;cursor:pointer;font-size:16px}
 .tab-close:hover{background:#49305e;color:white}
@@ -41,7 +47,7 @@ button:hover{border-color:var(--accent);background:#302342}.address-wrap{display
 function send(value){if(window.ipc)window.ipc.postMessage(value)}
 let currentUrl='https://www.google.com',currentTitle='Новая вкладка';
 function syncPage(url,title){currentUrl=url||currentUrl;currentTitle=title||currentTitle;const a=document.getElementById('address');if(document.activeElement!==a)a.value=currentUrl;const t=document.querySelector('.tab.active .tab-title');if(t&&currentTitle)t.textContent=currentTitle;recordHistory(currentUrl,currentTitle)}
-function recordHistory(url,title){if(!url||!/^https?:/.test(url))return;let h=JSON.parse(localStorage.getItem('nexora_history')||'[]');h.unshift({url,title:title||url,time:Date.now()});h=h.filter((x,i)=>h.findIndex(y=>y.url===x.url)===i).slice(0,300);localStorage.setItem('nexora_history',JSON.stringify(h))}
+let lastHistoryUrl='';\nfunction recordHistory(url,title){if(!url||!/^https?:/.test(url)||url===lastHistoryUrl)return;lastHistoryUrl=url;let stored;try{stored=JSON.parse(localStorage.getItem('nexora_history')||'[]')}catch(_){stored=[]}const unique=new Map();unique.set(url,{url,title:title||url,time:Date.now()});for(const item of stored){if(item&&item.url&&!unique.has(item.url)&&unique.size<300)unique.set(item.url,item)}localStorage.setItem('nexora_history',JSON.stringify([...unique.values()]))}
 function toggleBookmark(){let b=JSON.parse(localStorage.getItem('nexora_bookmarks')||'[]');let i=b.findIndex(x=>x.url===currentUrl);if(i>=0)b.splice(i,1);else b.unshift({url:currentUrl,title:currentTitle});localStorage.setItem('nexora_bookmarks',JSON.stringify(b));renderPanel('bookmarks')}
 function togglePanel(){const p=document.getElementById('panel');p.hidden=!p.hidden;if(!p.hidden)renderPanel('history')}
 function renderPanel(mode){const p=document.getElementById('panel');const key=mode==='history'?'nexora_history':'nexora_bookmarks';let items=JSON.parse(localStorage.getItem(key)||'[]');p.innerHTML='<h3>'+(mode==='history'?'История посещений':'Закладки')+'</h3><button onclick="renderPanel(\'history\')">История</button><button onclick="renderPanel(\'bookmarks\')">Закладки</button><button onclick="localStorage.removeItem(\'nexora_history\');renderPanel(\'history\')">Очистить историю</button><hr>';items.forEach(x=>{const b=document.createElement('button');b.className='entry';b.textContent=x.title+' — '+x.url;b.onclick=()=>{document.getElementById('address').value=x.url;go();p.hidden=true};p.appendChild(b)})}
@@ -68,7 +74,13 @@ const START_HTML: &str = r##"<!doctype html>
 *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 30%,#302044 0%,#171222 42%,#100d18 78%);color:var(--text);font:16px "Segoe UI",Arial,sans-serif;display:flex;align-items:center;justify-content:center;user-select:none}
 main{width:min(760px,calc(100% - 36px));text-align:center;margin:40px auto}.logo{font-size:clamp(42px,8vw,68px);font-weight:800;letter-spacing:9px;color:#e9dcff;text-shadow:0 0 32px #9b65ff55}.tagline{color:var(--muted);margin:8px 0 34px;font-size:15px}
 form{display:flex;gap:10px;padding:8px;background:#100d18;border:1px solid #59416f;border-radius:16px;box-shadow:0 12px 45px #0005}input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--text);font:16px "Segoe UI",Arial;padding:8px 12px;user-select:text}input::placeholder{color:#897d9b}button{border:0;border-radius:11px;background:#784cbd;color:white;padding:0 22px;font-weight:600;font-size:14px;cursor:pointer}button:hover{background:#9063d5}
-h2{font-size:13px;color:var(--muted);font-weight:600;text-align:left;margin:38px 0 14px 4px}.shortcuts{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.shortcut{min-height:88px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;background:#211a30;border:1px solid var(--line);border-radius:14px;color:var(--text);cursor:pointer}.shortcut:hover{border-color:var(--accent);background:#2b203d}.symbol{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:#382750;color:#d8c2ff;font-size:18px;font-weight:700}.shortcut span:last-child{font-size:13px}
+h2{font-size:13px;color:var(--muted);font-weight:600;text-align:left;margin:38px 0 14px 4px}.shortcuts{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.shortcut{min-height:88px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;background:#211a30;border:1px solid var(--line);border-radius:14px;color:var(--text);cursor:pointer}.shortcut:hover{border-color:var(--accent);background:#2b203d}
+.shortcut,button,form{transition:background-color .18s ease,border-color .18s ease,box-shadow .18s ease,transform .18s ease}
+.shortcut:hover{transform:translateY(-2px);box-shadow:0 8px 24px #0003}
+form:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px #a879ff22,0 12px 45px #0005}
+button:active,.shortcut:active{transform:scale(.98)}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+.symbol{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:#382750;color:#d8c2ff;font-size:18px;font-weight:700}.shortcut span:last-child{font-size:13px}
 .footer{margin-top:34px;color:#756984;font-size:12px}
 @media(max-width:520px){.shortcuts{grid-template-columns:repeat(2,1fr)}form{gap:5px}button{padding:0 14px}}
 </style></head><body><main>
