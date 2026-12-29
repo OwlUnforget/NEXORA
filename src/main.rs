@@ -7,6 +7,8 @@ use tao::{
     window::{Window, WindowBuilder},
 };
 use std::{
+    fs::{create_dir_all, OpenOptions},
+    io::Write,
     sync::{
         atomic::{AtomicBool, Ordering},
         Arc,
@@ -21,6 +23,27 @@ use wry::{NewWindowResponse, Rect, WebView, WebViewBuilder};
 const CHROME_HEIGHT: f64 = 92.0;
 const HOME: &str = "https://www.google.com";
 const DISCORD_APP_ID: &str = "1587461379055550556";
+
+fn diagnostic_log(message: &str) {
+    let base = std::env::var_os("APPDATA")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir);
+    let dir = base.join("NEXORA");
+    if create_dir_all(&dir).is_err() {
+        return;
+    }
+    if let Ok(mut file) = OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(dir.join("diagnostics.log"))
+    {
+        let elapsed = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis();
+        let _ = writeln!(file, "{} | {}", elapsed, message);
+    }
+}
 
 fn start_discord_presence() -> (Arc<AtomicBool>, JoinHandle<()>) {
     let started_at = SystemTime::now()
@@ -213,6 +236,7 @@ fn create_page(
     let title_proxy = proxy.clone();
     let load_proxy = proxy.clone();
     let new_window_proxy = proxy.clone();
+    let diagnostic_proxy = proxy.clone();
     let builder = WebViewBuilder::new()
         .with_background_color((17, 16, 22, 255))
         .with_initialization_script("window.addEventListener('keydown',e=>{if(!e.ctrlKey)return;const k=e.key.toLowerCase();if(['t','w','r','d','h'].includes(k)){e.preventDefault();e.stopPropagation();window.ipc&&window.ipc.postMessage('shortcut:'+k)}},true);")
@@ -220,6 +244,11 @@ fn create_page(
             let _ = title_proxy.send_event(format!("page_title:{}:{}", page_id, title));
         })
         .with_on_page_load_handler(move |event, url| {
+            let state = match event {
+                wry::PageLoadEvent::Started => "started",
+                wry::PageLoadEvent::Finished => "finished",
+            };
+            let _ = load_proxy.send_event(format!("diagnostic:page_load_{}:{}:{}", state, page_id, url));
             if matches!(event, wry::PageLoadEvent::Started) && url != "about:blank" {
                 let _ = load_proxy.send_event(format!("page_url:{}:{}", page_id, url));
             }
@@ -247,6 +276,7 @@ fn create_page(
         });
     let builder = if target == HOME { builder.with_html(START_HTML) } else { builder.with_url(target) };
     let view = builder.build_as_child(window)?;
+    let _ = diagnostic_proxy.send_event(format!("diagnostic:webview_created:{}:visible={}:{}", page_id, visible, target));
     if !visible {
         let _ = view.set_visible(false);
         let _ = view.set_bounds(Rect {
@@ -293,6 +323,7 @@ fn main() -> wry::Result<()> {
     let mut active = 0usize;
     update_tab_ui(&chrome, &pages, active);
     let mut last_size = (initial_width, initial_height);
+    diagnostic_log("application_started");
     // Discord is optional: NEXORA keeps running if the Discord desktop app is closed.
     let (presence_running, presence_handle) = start_discord_presence();
     let mut presence_handle = Some(presence_handle);
@@ -301,7 +332,10 @@ fn main() -> wry::Result<()> {
         *control_flow = ControlFlow::Wait;
         match event {
             Event::UserEvent(command) => {
-                if command == "new_tab" {
+                if let Some(message) = command.strip_prefix("diagnostic:") {
+                    diagnostic_log(message);
+                } else if command == "new_tab" {
+                    diagnostic_log("tab_action:new_tab");
                     match create_page(&window, proxy.clone(), HOME, last_size.0, last_size.1, false, next_page_id) {
                         Ok(page) => {
                             next_page_id += 1;
@@ -381,6 +415,7 @@ fn main() -> wry::Result<()> {
                 } else if let Some(value) = command.strip_prefix("switch_tab:") {
                     if let Ok(index) = value.parse::<usize>() {
                         if index < pages.len() && index != active {
+                            diagnostic_log(&format!("tab_action:switch:{}->{}", active, index));
                             // Show the incoming WebView before hiding the outgoing one.
                             // This avoids exposing the parent window during the HWND swap.
                             let previous = active;
@@ -399,6 +434,7 @@ fn main() -> wry::Result<()> {
                 } else if let Some(value) = command.strip_prefix("close_tab:") {
                     if let Ok(index) = value.parse::<usize>() {
                         if index < pages.len() {
+                            diagnostic_log(&format!("tab_action:close:{}:active={}:count={}", index, active, pages.len()));
                             if pages.len() == 1 {
                                 let _ = pages[0].view.load_url(HOME);
                                 pages[0].label = label_for_target(HOME);
