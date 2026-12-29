@@ -6,11 +6,63 @@ use tao::{
     event_loop::{ControlFlow, EventLoopBuilder},
     window::{Window, WindowBuilder},
 };
+use std::{
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc,
+    },
+    thread::{self, JoinHandle},
+    time::Duration,
+};
+use discord_rich_presence::{activity, DiscordIpc, DiscordIpcClient};
 use url::Url;
 use wry::{NewWindowResponse, Rect, WebView, WebViewBuilder};
 
 const CHROME_HEIGHT: f64 = 104.0;
 const HOME: &str = "https://www.google.com";
+const DISCORD_APP_ID: &str = "1587461379055550556";
+
+fn start_discord_presence() -> (Arc<AtomicBool>, JoinHandle<()>) {
+    let running = Arc::new(AtomicBool::new(true));
+    let worker_running = Arc::clone(&running);
+
+    let handle = thread::spawn(move || {
+        while worker_running.load(Ordering::SeqCst) {
+            let mut client = DiscordIpcClient::new(DISCORD_APP_ID);
+
+            if client.connect().is_ok() {
+                while worker_running.load(Ordering::SeqCst) {
+                    let presence = activity::Activity::new()
+                        .details("Использует NEXORA")
+                        .state("Просматривает интернет");
+
+                    if client.set_activity(presence).is_err() {
+                        break;
+                    }
+
+                    for _ in 0..15 {
+                        if !worker_running.load(Ordering::SeqCst) {
+                            break;
+                        }
+                        thread::sleep(Duration::from_secs(1));
+                    }
+                }
+
+                let _ = client.clear_activity();
+                let _ = client.close();
+            }
+
+            for _ in 0..5 {
+                if !worker_running.load(Ordering::SeqCst) {
+                    break;
+                }
+                thread::sleep(Duration::from_secs(1));
+            }
+        }
+    });
+
+    (running, handle)
+}
 
 const CHROME_HTML: &str = r##"<!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -227,6 +279,9 @@ fn main() -> wry::Result<()> {
     let mut active = 0usize;
     update_tab_ui(&chrome, &pages, active);
     let mut last_size = (initial_width, initial_height);
+    // Discord is optional: NEXORA keeps running if the Discord desktop app is closed.
+    let (presence_running, presence_handle) = start_discord_presence();
+    let mut presence_handle = Some(presence_handle);
 
     event_loop.run(move |event, _, control_flow| {
         *control_flow = ControlFlow::Wait;
@@ -363,7 +418,13 @@ fn main() -> wry::Result<()> {
                     }
                 }
             }
-            Event::WindowEvent { event: WindowEvent::CloseRequested, .. } => *control_flow = ControlFlow::Exit,
+            Event::WindowEvent { event: WindowEvent::CloseRequested, .. } => {
+                presence_running.store(false, Ordering::SeqCst);
+                if let Some(handle) = presence_handle.take() {
+                    let _ = handle.join();
+                }
+                *control_flow = ControlFlow::Exit;
+            },
             _ => {}
         }
     });
