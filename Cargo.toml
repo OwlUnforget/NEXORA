@@ -10,6 +10,7 @@ license = "MIT"
 tao = "0.30.8"
 wry = "0.53.5"
 url = "2.5"
+discord-rich-presence = "1.2.0"
 
 [profile.release]
 opt-level = "s"
