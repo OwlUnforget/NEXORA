@@ -289,10 +289,12 @@ fn main() -> wry::Result<()> {
                     match create_page(&window, proxy.clone(), HOME, last_size.0, last_size.1, false, next_page_id) {
                         Ok(page) => {
                             next_page_id += 1;
-                            let _ = pages[active].view.set_visible(false);
+                            // Keep the previous surface visible until the new one is ready to show.
                             pages.push(page);
+                            let previous = active;
                             active = pages.len() - 1;
                             let _ = pages[active].view.set_visible(true);
+                            let _ = pages[previous].view.set_visible(false);
                             update_tab_ui(&chrome, &pages, active);
                             let _ = pages[active].view.focus();
                         }
@@ -314,10 +316,12 @@ fn main() -> wry::Result<()> {
                     match create_page(&window, proxy.clone(), &target, last_size.0, last_size.1, false, next_page_id) {
                         Ok(page) => {
                             next_page_id += 1;
-                            let _ = pages[active].view.set_visible(false);
+                            // Keep the previous surface visible until the new one is ready to show.
                             pages.push(page);
+                            let previous = active;
                             active = pages.len() - 1;
                             let _ = pages[active].view.set_visible(true);
+                            let _ = pages[previous].view.set_visible(false);
                             update_tab_ui(&chrome, &pages, active);
                             let _ = pages[active].view.focus();
                         }
@@ -366,11 +370,15 @@ fn main() -> wry::Result<()> {
                                 pages[0].label = label_for_target(HOME);
                                 pages[0].url = HOME.to_string();
                             } else {
-                                pages.remove(index);
-                                if index < active { active -= 1; }
-                                else if index == active && active >= pages.len() { active = pages.len() - 1; }
-                                for (i, page) in pages.iter().enumerate() {
-                                    let _ = page.view.set_visible(i == active);
+                                if index == active {
+                                    // Reveal the replacement tab before destroying the active WebView.
+                                    let replacement = if index + 1 < pages.len() { index + 1 } else { index - 1 };
+                                    let _ = pages[replacement].view.set_visible(true);
+                                    pages.remove(index);
+                                    active = if replacement > index { replacement - 1 } else { replacement };
+                                } else {
+                                    pages.remove(index);
+                                    if index < active { active -= 1; }
                                 }
                             }
                             update_tab_ui(&chrome, &pages, active);
