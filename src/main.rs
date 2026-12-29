@@ -224,6 +224,21 @@ fn update_tab_ui(chrome: &WebView, pages: &[Page], active: usize) {
     }
 }
 
+fn set_page_bounds(view: &WebView, active: bool, width: f64, height: f64) {
+    let bounds = if active {
+        Rect {
+            position: LogicalPosition::new(0.0, CHROME_HEIGHT).into(),
+            size: LogicalSize::new(width.max(320.0), (height - CHROME_HEIGHT).max(100.0)).into(),
+        }
+    } else {
+        Rect {
+            position: LogicalPosition::new(-width.max(320.0) - 16.0, CHROME_HEIGHT).into(),
+            size: LogicalSize::new(1.0, 1.0).into(),
+        }
+    };
+    let _ = view.set_bounds(bounds);
+}
+
 fn create_page(
     window: &Window,
     proxy: tao::event_loop::EventLoopProxy<String>,
@@ -278,11 +293,9 @@ fn create_page(
     let view = builder.build_as_child(window)?;
     let _ = diagnostic_proxy.send_event(format!("diagnostic:webview_created:{}:visible={}:{}", page_id, visible, target));
     if !visible {
-        let _ = view.set_visible(false);
-        let _ = view.set_bounds(Rect {
-            position: LogicalPosition::new(0.0, CHROME_HEIGHT).into(),
-            size: LogicalSize::new(width.max(320.0), (height - CHROME_HEIGHT).max(100.0)).into(),
-        });
+        // Keep inactive WebViews alive and visible to WebView2, but outside
+        // the client area. Switching tabs changes bounds instead of IsVisible.
+        set_page_bounds(&view, false, width, height);
     }
     Ok(Page { view, label: label_for_target(target), id: page_id, url: target.to_string() })
 }
@@ -343,12 +356,9 @@ fn main() -> wry::Result<()> {
                             pages.push(page);
                             let previous = active;
                             active = pages.len() - 1;
-                            let _ = pages[active].view.set_visible(true);
-                            let _ = pages[active].view.set_bounds(Rect {
-                                position: LogicalPosition::new(0.0, CHROME_HEIGHT).into(),
-                                size: LogicalSize::new(last_size.0.max(320.0), (last_size.1 - CHROME_HEIGHT).max(100.0)).into(),
-                            });
-                            let _ = pages[previous].view.set_visible(false);
+                            set_page_bounds(&pages[active].view, true, last_size.0, last_size.1);
+                            set_page_bounds(&pages[previous].view, false, last_size.0, last_size.1);
+                            diagnostic_log(&format!("tab_bounds:activate:{}:deactivate:{}", active, previous));
                             window.request_redraw();
                             update_tab_ui(&chrome, &pages, active);
                             let _ = pages[active].view.focus();
@@ -375,12 +385,9 @@ fn main() -> wry::Result<()> {
                             pages.push(page);
                             let previous = active;
                             active = pages.len() - 1;
-                            let _ = pages[active].view.set_visible(true);
-                            let _ = pages[active].view.set_bounds(Rect {
-                                position: LogicalPosition::new(0.0, CHROME_HEIGHT).into(),
-                                size: LogicalSize::new(last_size.0.max(320.0), (last_size.1 - CHROME_HEIGHT).max(100.0)).into(),
-                            });
-                            let _ = pages[previous].view.set_visible(false);
+                            set_page_bounds(&pages[active].view, true, last_size.0, last_size.1);
+                            set_page_bounds(&pages[previous].view, false, last_size.0, last_size.1);
+                            diagnostic_log(&format!("tab_bounds:activate:{}:deactivate:{}", active, previous));
                             window.request_redraw();
                             update_tab_ui(&chrome, &pages, active);
                             let _ = pages[active].view.focus();
@@ -420,12 +427,9 @@ fn main() -> wry::Result<()> {
                             // This avoids exposing the parent window during the HWND swap.
                             let previous = active;
                             active = index;
-                            let _ = pages[active].view.set_visible(true);
-                            let _ = pages[active].view.set_bounds(Rect {
-                                position: LogicalPosition::new(0.0, CHROME_HEIGHT).into(),
-                                size: LogicalSize::new(last_size.0.max(320.0), (last_size.1 - CHROME_HEIGHT).max(100.0)).into(),
-                            });
-                            let _ = pages[previous].view.set_visible(false);
+                            set_page_bounds(&pages[active].view, true, last_size.0, last_size.1);
+                            set_page_bounds(&pages[previous].view, false, last_size.0, last_size.1);
+                            diagnostic_log(&format!("tab_bounds:activate:{}:deactivate:{}", active, previous));
                             window.request_redraw();
                             update_tab_ui(&chrome, &pages, active);
                             let _ = pages[active].view.focus();
@@ -443,13 +447,12 @@ fn main() -> wry::Result<()> {
                                 if index == active {
                                     // Reveal the replacement tab before destroying the active WebView.
                                     let replacement = if index + 1 < pages.len() { index + 1 } else { index - 1 };
-                                    let _ = pages[replacement].view.set_visible(true);
-                                    let _ = pages[replacement].view.set_bounds(Rect {
-                                        position: LogicalPosition::new(0.0, CHROME_HEIGHT).into(),
-                                        size: LogicalSize::new(last_size.0.max(320.0), (last_size.1 - CHROME_HEIGHT).max(100.0)).into(),
-                                    });
+                                    set_page_bounds(&pages[replacement].view, true, last_size.0, last_size.1);
                                     pages.remove(index);
                                     active = if replacement > index { replacement - 1 } else { replacement };
+                                    for (page_index, page) in pages.iter().enumerate() {
+                                        set_page_bounds(&page.view, page_index == active, last_size.0, last_size.1);
+                                    }
                                 } else {
                                     pages.remove(index);
                                     if index < active { active -= 1; }
@@ -494,12 +497,10 @@ fn main() -> wry::Result<()> {
                         position: LogicalPosition::new(0.0, 0.0).into(),
                         size: LogicalSize::new(width, CHROME_HEIGHT).into(),
                     });
-                    for page in &pages {
-                        let _ = page.view.set_bounds(Rect {
-                            position: LogicalPosition::new(0.0, CHROME_HEIGHT).into(),
-                            size: LogicalSize::new(width.max(320.0), (height - CHROME_HEIGHT).max(100.0)).into(),
-                        });
+                    for (index, page) in pages.iter().enumerate() {
+                        set_page_bounds(&page.view, index == active, width, height);
                     }
+                    diagnostic_log(&format!("window_resized:{}x{}:active={}", width as u32, height as u32, active));
                 }
             }
             Event::WindowEvent { event: WindowEvent::CloseRequested, .. } => {
