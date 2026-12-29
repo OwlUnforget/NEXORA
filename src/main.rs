@@ -82,10 +82,10 @@ const CHROME_HTML: &str = r##"<!doctype html>
 .brand{margin-left:auto;padding:0 12px;color:#d9c6f0;font-size:11px;font-weight:700;letter-spacing:2px;white-space:nowrap}
 .toolbar{height:52px;display:flex;align-items:center;gap:5px;padding:6px 10px;background:var(--bg)}
 button{height:34px;min-width:34px;border:1px solid transparent;border-radius:8px;background:transparent;color:#d9cde5;font-size:17px;cursor:pointer}button:hover{background:#2b2038;border-color:#463353;color:white}button:active{background:#382747}
-button:focus-visible,.tab:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.nav{height:34px;min-width:34px;padding:0;display:grid;place-items:center;font-size:19px}
+button:focus-visible,.tab:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.nav{height:34px;min-width:34px;padding:0;display:grid;place-items:center;font-size:19px}
 .nav small{display:none}
 .address-wrap{display:flex;align-items:center;gap:9px;flex:1;height:36px;padding:0 13px;border:1px solid #3c3048;border-radius:18px;background:#0d0b12}.address-wrap:focus-within{border-color:#9c70d0}
-.lock{color:#b89aff;font-size:15px}.address{width:100%;border:0;outline:0;background:transparent;color:var(--text);font:13px "Segoe UI",Arial,sans-serif;user-select:text}.address::placeholder{color:#897d98}
+.lock{color:#b89aff;font-size:15px}.address{width:100%;border:0;outline:none!important;box-shadow:none!important;background:transparent;color:var(--text);font:13px "Segoe UI",Arial,sans-serif;user-select:text}.address:focus{outline:none!important;box-shadow:none!important}.address::placeholder{color:#897d98}
 .go{height:34px;min-width:34px;width:34px;padding:0;border-radius:50%;background:#7448a8;border-color:#8759bc;color:white;font-size:16px;font-weight:600}.go:hover{background:#8658bd}
 .panel{position:absolute;z-index:20;right:12px;top:98px;width:340px;max-height:65vh;overflow:auto;padding:14px;background:#1d1727;border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px #0006}.panel h3{margin:4px 0 10px}.panel button{height:auto;min-width:0;padding:8px;margin:3px;text-align:left;font-size:12px}.panel .entry{display:block;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:900px){.brand{display:none}.toolbar{gap:3px;padding:6px}.address-wrap{padding:0 9px}}@media(max-width:620px){.tab{min-width:105px}.toolbar{gap:2px;padding:5px}.nav{min-width:30px}.lock{display:none}.address{font-size:12px}}
@@ -214,6 +214,7 @@ fn create_page(
     let load_proxy = proxy.clone();
     let new_window_proxy = proxy.clone();
     let builder = WebViewBuilder::new()
+        .with_background_color((17, 16, 22, 255))
         .with_initialization_script("window.addEventListener('keydown',e=>{if(!e.ctrlKey)return;const k=e.key.toLowerCase();if(['t','w','r','d','h'].includes(k)){e.preventDefault();e.stopPropagation();window.ipc&&window.ipc.postMessage('shortcut:'+k)}},true);")
         .with_document_title_changed_handler(move |title| {
             let _ = title_proxy.send_event(format!("page_title:{}:{}", page_id, title));
@@ -259,6 +260,7 @@ fn main() -> wry::Result<()> {
     let proxy = event_loop.create_proxy();
     let chrome_proxy = proxy.clone();
     let chrome = WebViewBuilder::new()
+        .with_background_color((29, 18, 40, 255))
         .with_html(CHROME_HTML)
         .with_bounds(Rect {
             position: LogicalPosition::new(0.0, 0.0).into(),
@@ -284,12 +286,13 @@ fn main() -> wry::Result<()> {
         match event {
             Event::UserEvent(command) => {
                 if command == "new_tab" {
-                    match create_page(&window, proxy.clone(), HOME, last_size.0, last_size.1, true, next_page_id) {
+                    match create_page(&window, proxy.clone(), HOME, last_size.0, last_size.1, false, next_page_id) {
                         Ok(page) => {
                             next_page_id += 1;
                             let _ = pages[active].view.set_visible(false);
                             pages.push(page);
                             active = pages.len() - 1;
+                            let _ = pages[active].view.set_visible(true);
                             update_tab_ui(&chrome, &pages, active);
                             let _ = pages[active].view.focus();
                         }
@@ -308,12 +311,13 @@ fn main() -> wry::Result<()> {
                     }
                 } else if let Some(target) = command.strip_prefix("new_window:") {
                     let target = if Url::parse(target).is_ok() { target.to_string() } else { HOME.to_string() };
-                    match create_page(&window, proxy.clone(), &target, last_size.0, last_size.1, true, next_page_id) {
+                    match create_page(&window, proxy.clone(), &target, last_size.0, last_size.1, false, next_page_id) {
                         Ok(page) => {
                             next_page_id += 1;
                             let _ = pages[active].view.set_visible(false);
                             pages.push(page);
                             active = pages.len() - 1;
+                            let _ = pages[active].view.set_visible(true);
                             update_tab_ui(&chrome, &pages, active);
                             let _ = pages[active].view.focus();
                         }
