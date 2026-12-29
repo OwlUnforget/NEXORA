@@ -18,7 +18,7 @@ use discord_rich_presence::{activity::{self, Timestamps}, DiscordIpc, DiscordIpc
 use url::Url;
 use wry::{NewWindowResponse, Rect, WebView, WebViewBuilder};
 
-const CHROME_HEIGHT: f64 = 104.0;
+const CHROME_HEIGHT: f64 = 92.0;
 const HOME: &str = "https://www.google.com";
 const DISCORD_APP_ID: &str = "1587461379055550556";
 
@@ -72,27 +72,28 @@ fn start_discord_presence() -> (Arc<AtomicBool>, JoinHandle<()>) {
 const CHROME_HTML: &str = r##"<!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-:root{color-scheme:dark;--bg:#17121f;--top:#28163b;--top2:#21132f;--panel:#21192c;--line:#382747;--accent:#a879ff;--text:#f4effa;--muted:#a99bb8}
+:root{color-scheme:dark;--bg:#111016;--top:#251532;--top2:#1d1228;--line:#3a2948;--accent:#a879ff;--text:#f4effa;--muted:#a99bb8}
 *{box-sizing:border-box}body{margin:0;background:var(--top2);color:var(--text);font:13px "Segoe UI",Arial,sans-serif;user-select:none;overflow:hidden}
-.tabs{height:44px;display:flex;align-items:center;padding:5px 9px 0;gap:7px;background:var(--top);border-bottom:1px solid #39254b}
+.tabs{height:40px;display:flex;align-items:center;padding:4px 9px 0;gap:7px;background:var(--top);border-bottom:1px solid #382448}
 .tab-list{display:flex;align-items:center;gap:5px;min-width:0;overflow-x:auto;scrollbar-width:none;height:100%}.tab-list::-webkit-scrollbar{display:none}
-.tab{height:34px;display:flex;align-items:center;gap:8px;min-width:125px;max-width:225px;padding:0 9px 0 12px;border:1px solid transparent;border-bottom:0;border-radius:9px 9px 0 0;background:#21152f;color:#b9a9c8;cursor:pointer}.tab.active{background:var(--bg);border-color:#49335d;color:var(--text)}
+.tab{height:32px;display:flex;align-items:center;gap:8px;min-width:125px;max-width:225px;padding:0 9px 0 12px;border:1px solid transparent;border-bottom:0;border-radius:8px 8px 0 0;background:#21152c;color:#b9a9c8;cursor:pointer}.tab.active{background:var(--bg);border-color:#49335d;color:var(--text)}
 .tab-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;text-align:left}.tab-close{border:0;background:transparent;color:#a99bb8;border-radius:5px;min-width:20px;height:22px;padding:0;cursor:pointer;font-size:16px}.tab-close:hover{background:#49305e;color:white}
-.add-tab{height:29px;min-width:29px;border:0;background:transparent;color:#e0cefa;border-radius:7px;font-size:20px;cursor:pointer}.add-tab:hover{background:#49305e}
-.brand{margin-left:auto;padding:0 12px;color:#d9c6f0;font-weight:700;letter-spacing:2px;white-space:nowrap}
-.toolbar{height:60px;display:flex;align-items:center;gap:7px;padding:8px 11px;background:var(--bg)}
-button{height:35px;min-width:35px;border:1px solid transparent;border-radius:9px;background:transparent;color:#d9cde5;font-size:17px;cursor:pointer}button:hover{background:#2b2038;border-color:#463353;color:white}button:active{background:#382747}
-button:focus-visible,.tab:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.nav{height:36px;min-width:36px;padding:0;display:grid;place-items:center;font-size:19px}
-.address-wrap{display:flex;align-items:center;gap:9px;flex:1;height:38px;padding:0 13px;border:1px solid #44334f;border-radius:12px;background:#0f0c14}.address-wrap:focus-within{border-color:#9c70d0}
+.add-tab{height:28px;min-width:28px;border:0;background:transparent;color:#e0cefa;border-radius:7px;font-size:20px;cursor:pointer}.add-tab:hover{background:#49305e}
+.brand{margin-left:auto;padding:0 12px;color:#d9c6f0;font-size:11px;font-weight:700;letter-spacing:2px;white-space:nowrap}
+.toolbar{height:52px;display:flex;align-items:center;gap:5px;padding:6px 10px;background:var(--bg)}
+button{height:34px;min-width:34px;border:1px solid transparent;border-radius:8px;background:transparent;color:#d9cde5;font-size:17px;cursor:pointer}button:hover{background:#2b2038;border-color:#463353;color:white}button:active{background:#382747}
+button:focus-visible,.tab:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.nav{height:34px;min-width:34px;padding:0;display:grid;place-items:center;font-size:19px}
+.nav small{display:none}
+.address-wrap{display:flex;align-items:center;gap:9px;flex:1;height:36px;padding:0 13px;border:1px solid #3c3048;border-radius:18px;background:#0d0b12}.address-wrap:focus-within{border-color:#9c70d0}
 .lock{color:#b89aff;font-size:15px}.address{width:100%;border:0;outline:0;background:transparent;color:var(--text);font:13px "Segoe UI",Arial,sans-serif;user-select:text}.address::placeholder{color:#897d98}
-.go{height:36px;min-width:65px;padding:0 14px;background:#7448a8;border-color:#8759bc;color:white;font-size:12px;font-weight:600}.go:hover{background:#8658bd}
-.panel{position:absolute;z-index:20;right:14px;top:108px;width:340px;max-height:65vh;overflow:auto;padding:14px;background:#1d1727;border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px #0006}.panel h3{margin:4px 0 10px}.panel button{height:auto;min-width:0;padding:8px;margin:3px;text-align:left;font-size:12px}.panel .entry{display:block;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-@media(max-width:900px){.brand{display:none}.toolbar{gap:4px;padding:7px}.address-wrap{padding:0 9px}.go{min-width:54px;padding:0 9px}}@media(max-width:620px){.tab{min-width:105px}.toolbar{gap:3px;padding:6px}.nav{min-width:31px}.lock{display:none}.address{font-size:12px}.go{font-size:11px}}
+.go{height:34px;min-width:34px;width:34px;padding:0;border-radius:50%;background:#7448a8;border-color:#8759bc;color:white;font-size:16px;font-weight:600}.go:hover{background:#8658bd}
+.panel{position:absolute;z-index:20;right:12px;top:98px;width:340px;max-height:65vh;overflow:auto;padding:14px;background:#1d1727;border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px #0006}.panel h3{margin:4px 0 10px}.panel button{height:auto;min-width:0;padding:8px;margin:3px;text-align:left;font-size:12px}.panel .entry{display:block;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:900px){.brand{display:none}.toolbar{gap:3px;padding:6px}.address-wrap{padding:0 9px}}@media(max-width:620px){.tab{min-width:105px}.toolbar{gap:2px;padding:5px}.nav{min-width:30px}.lock{display:none}.address{font-size:12px}}
 </style></head><body>
 <div class="tabs"><div id="tabList" class="tab-list"></div><button class="add-tab" title="Новая вкладка (Ctrl+T)" onclick="send('new_tab')">+</button><div class="brand">NEXORA</div></div>
-<div class="toolbar"><button class="nav" title="Назад" aria-label="Назад" onclick="send('back')"><span>‹</span><small>Назад</small></button><button class="nav" title="Вперёд" aria-label="Вперёд" onclick="send('forward')"><span>›</span><small>Вперёд</small></button><button class="nav" title="Обновить" aria-label="Обновить страницу" onclick="send('reload')"><span>↻</span><small>Обновить</small></button>
-<div class="address-wrap"><span class="lock">✦</span><input id="address" class="address" aria-label="Адрес сайта или поисковый запрос" placeholder="Введите адрес сайта или поисковый запрос" autocomplete="off" spellcheck="false" onkeydown="if(event.key==='Enter')go()"></div>
-<button class="go" onclick="go()">Открыть</button><button class="nav" title="Главная страница" aria-label="Главная страница" onclick="send('home')"><span>⌂</span><small>Главная</small></button><button class="nav" title="Добавить или убрать закладку (Ctrl+D)" aria-label="Закладки" onclick="toggleBookmark()"><span>☆</span><small>В закладки</small></button><button class="nav" title="История и закладки" aria-label="История и закладки" onclick="togglePanel()"><span>☷</span><small>Библиотека</small></button></div><div id="panel" class="panel" hidden></div>
+<div class="toolbar"><button class="nav" title="Назад" aria-label="Назад" onclick="send('back')">‹</button><button class="nav" title="Вперёд" aria-label="Вперёд" onclick="send('forward')">›</button><button class="nav" title="Обновить" aria-label="Обновить страницу" onclick="send('reload')">↻</button>
+<div class="address-wrap"><span class="lock">✦</span><input id="address" class="address" aria-label="Адрес сайта или поисковый запрос" placeholder="Введите адрес или поисковый запрос" autocomplete="off" spellcheck="false" onkeydown="if(event.key==='Enter')go()"></div>
+<button class="go" title="Перейти" aria-label="Перейти" onclick="go()">➜</button><button class="nav" title="Главная страница" aria-label="Главная страница" onclick="send('home')">⌂</button><button class="nav" title="Добавить или убрать закладку (Ctrl+D)" aria-label="Закладки" onclick="toggleBookmark()">☆</button><button class="nav" title="История и закладки" aria-label="История и закладки" onclick="togglePanel()">☷</button></div><div id="panel" class="panel" hidden></div>
 <script>
 function send(value){if(window.ipc)window.ipc.postMessage(value)}
 let currentUrl='https://www.google.com',currentTitle='Новая вкладка';
