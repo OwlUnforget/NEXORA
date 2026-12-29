@@ -295,6 +295,7 @@ fn main() -> wry::Result<()> {
                             active = pages.len() - 1;
                             let _ = pages[active].view.set_visible(true);
                             let _ = pages[previous].view.set_visible(false);
+                            window.request_redraw();
                             update_tab_ui(&chrome, &pages, active);
                             let _ = pages[active].view.focus();
                         }
@@ -322,6 +323,7 @@ fn main() -> wry::Result<()> {
                             active = pages.len() - 1;
                             let _ = pages[active].view.set_visible(true);
                             let _ = pages[previous].view.set_visible(false);
+                            window.request_redraw();
                             update_tab_ui(&chrome, &pages, active);
                             let _ = pages[active].view.focus();
                         }
@@ -355,9 +357,13 @@ fn main() -> wry::Result<()> {
                 } else if let Some(value) = command.strip_prefix("switch_tab:") {
                     if let Ok(index) = value.parse::<usize>() {
                         if index < pages.len() && index != active {
-                            let _ = pages[active].view.set_visible(false);
+                            // Show the incoming WebView before hiding the outgoing one.
+                            // This avoids exposing the parent window during the HWND swap.
+                            let previous = active;
                             active = index;
                             let _ = pages[active].view.set_visible(true);
+                            let _ = pages[previous].view.set_visible(false);
+                            window.request_redraw();
                             update_tab_ui(&chrome, &pages, active);
                             let _ = pages[active].view.focus();
                         }
@@ -381,6 +387,8 @@ fn main() -> wry::Result<()> {
                                     if index < active { active -= 1; }
                                 }
                             }
+                            // Force the parent window to repaint after a child WebView is removed.
+                            window.request_redraw();
                             update_tab_ui(&chrome, &pages, active);
                             let _ = pages[active].view.focus();
                         }
