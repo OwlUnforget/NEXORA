@@ -72,29 +72,22 @@ fn start_discord_presence() -> (Arc<AtomicBool>, JoinHandle<()>) {
 const CHROME_HTML: &str = r##"<!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-:root{color-scheme:dark;--bg:#171321;--panel:#211a31;--line:#382b50;--accent:#a879ff;--text:#f4efff;--muted:#a99bbd}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px Segoe UI,Arial,sans-serif;user-select:none;overflow:hidden}
-.tabs{height:42px;display:flex;align-items:center;padding:5px 10px 0;gap:6px;background:#120f1b;border-bottom:1px solid var(--line);overflow:hidden}
+:root{color-scheme:dark;--bg:#17121f;--top:#28163b;--top2:#21132f;--panel:#21192c;--line:#382747;--accent:#a879ff;--text:#f4effa;--muted:#a99bb8}
+*{box-sizing:border-box}body{margin:0;background:var(--top2);color:var(--text);font:13px "Segoe UI",Arial,sans-serif;user-select:none;overflow:hidden}
+.tabs{height:44px;display:flex;align-items:center;padding:5px 9px 0;gap:7px;background:var(--top);border-bottom:1px solid #39254b}
 .tab-list{display:flex;align-items:center;gap:5px;min-width:0;overflow-x:auto;scrollbar-width:none;height:100%}.tab-list::-webkit-scrollbar{display:none}
-.tab{height:32px;display:flex;align-items:center;gap:9px;min-width:130px;max-width:230px;padding:0 9px 0 12px;border:1px solid transparent;border-bottom:0;border-radius:9px 9px 0 0;background:#1a1525;color:var(--muted);cursor:pointer}
-.tab.active{background:var(--panel);border-color:var(--line);color:var(--text)}
-.tab,button,.address-wrap{transition:background-color .16s ease,border-color .16s ease,color .16s ease,box-shadow .16s ease}
-.tab{transition:background-color .16s ease,border-color .16s ease,color .16s ease}
-button:active,.shortcut:active{transform:scale(.97)}
-button:focus-visible,.tab:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
-
-.tab-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;text-align:left}
-.tab-close{border:0;background:transparent;color:#a99bbd;border-radius:5px;min-width:20px;height:22px;padding:0;cursor:pointer;font-size:16px}
-.tab-close:hover{background:#49305e;color:white}
-.add-tab{height:28px;min-width:28px;border:0;background:transparent;color:#cdb7ff;border-radius:7px;font-size:20px;cursor:pointer}
-.add-tab:hover{background:#302342}.brand{margin-left:auto;padding:0 10px;color:var(--muted);font-weight:700;letter-spacing:2px;white-space:nowrap}
-.toolbar{height:62px;display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--bg)}
-button{height:34px;min-width:36px;border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--text);font-size:16px;cursor:pointer}.nav{height:42px;min-width:58px;padding:3px 6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0}.nav span{font-size:17px;line-height:19px}.nav small{font-size:9px;line-height:12px;color:var(--muted);white-space:nowrap}
-button:hover{border-color:var(--accent);background:#302342}.address-wrap{display:flex;align-items:center;gap:8px;flex:1;height:38px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:#100d18}
-.lock{color:#b89aff}.address{width:100%;border:0;outline:0;background:transparent;color:var(--text);font:14px Segoe UI,Arial,sans-serif;user-select:text}
-.address::placeholder{color:#897d9b}.go{background:#7044b8;border-color:#8d61d3;padding:0 16px;font-size:13px;font-weight:600}.panel{position:absolute;z-index:20;right:14px;top:108px;width:340px;max-height:65vh;overflow:auto;padding:14px;background:#211a31;border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 40px #0009}.panel h3{margin:4px 0 10px}.panel button{height:auto;min-width:0;padding:8px;margin:3px;text-align:left;font-size:12px}.panel .entry{display:block;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-@media(max-width:900px){.brand{display:none}.toolbar{gap:5px;padding:7px}.nav{min-width:42px}.nav small{display:none}.address-wrap{padding:0 8px}.go{padding:0 10px}}@media(max-width:620px){.tab{min-width:105px}.toolbar{gap:4px}.nav{min-width:34px}.go{font-size:12px}.lock{display:none}.address{font-size:12px}}
+.tab{height:34px;display:flex;align-items:center;gap:8px;min-width:125px;max-width:225px;padding:0 9px 0 12px;border:1px solid transparent;border-bottom:0;border-radius:9px 9px 0 0;background:#21152f;color:#b9a9c8;cursor:pointer}.tab.active{background:var(--bg);border-color:#49335d;color:var(--text)}
+.tab-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;text-align:left}.tab-close{border:0;background:transparent;color:#a99bb8;border-radius:5px;min-width:20px;height:22px;padding:0;cursor:pointer;font-size:16px}.tab-close:hover{background:#49305e;color:white}
+.add-tab{height:29px;min-width:29px;border:0;background:transparent;color:#e0cefa;border-radius:7px;font-size:20px;cursor:pointer}.add-tab:hover{background:#49305e}
+.brand{margin-left:auto;padding:0 12px;color:#d9c6f0;font-weight:700;letter-spacing:2px;white-space:nowrap}
+.toolbar{height:60px;display:flex;align-items:center;gap:7px;padding:8px 11px;background:var(--bg)}
+button{height:35px;min-width:35px;border:1px solid transparent;border-radius:9px;background:transparent;color:#d9cde5;font-size:17px;cursor:pointer}button:hover{background:#2b2038;border-color:#463353;color:white}button:active{background:#382747}
+button:focus-visible,.tab:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.nav{height:36px;min-width:36px;padding:0;display:grid;place-items:center;font-size:19px}
+.address-wrap{display:flex;align-items:center;gap:9px;flex:1;height:38px;padding:0 13px;border:1px solid #44334f;border-radius:12px;background:#0f0c14}.address-wrap:focus-within{border-color:#9c70d0}
+.lock{color:#b89aff;font-size:15px}.address{width:100%;border:0;outline:0;background:transparent;color:var(--text);font:13px "Segoe UI",Arial,sans-serif;user-select:text}.address::placeholder{color:#897d98}
+.go{height:36px;min-width:65px;padding:0 14px;background:#7448a8;border-color:#8759bc;color:white;font-size:12px;font-weight:600}.go:hover{background:#8658bd}
+.panel{position:absolute;z-index:20;right:14px;top:108px;width:340px;max-height:65vh;overflow:auto;padding:14px;background:#1d1727;border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px #0006}.panel h3{margin:4px 0 10px}.panel button{height:auto;min-width:0;padding:8px;margin:3px;text-align:left;font-size:12px}.panel .entry{display:block;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:900px){.brand{display:none}.toolbar{gap:4px;padding:7px}.address-wrap{padding:0 9px}.go{min-width:54px;padding:0 9px}}@media(max-width:620px){.tab{min-width:105px}.toolbar{gap:3px;padding:6px}.nav{min-width:31px}.lock{display:none}.address{font-size:12px}.go{font-size:11px}}
 </style></head><body>
 <div class="tabs"><div id="tabList" class="tab-list"></div><button class="add-tab" title="Новая вкладка (Ctrl+T)" onclick="send('new_tab')">+</button><div class="brand">NEXORA</div></div>
 <div class="toolbar"><button class="nav" title="Назад" aria-label="Назад" onclick="send('back')"><span>‹</span><small>Назад</small></button><button class="nav" title="Вперёд" aria-label="Вперёд" onclick="send('forward')"><span>›</span><small>Вперёд</small></button><button class="nav" title="Обновить" aria-label="Обновить страницу" onclick="send('reload')"><span>↻</span><small>Обновить</small></button>
@@ -128,19 +121,16 @@ const START_HTML: &str = r##"<!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>NEXORA — Главная</title>
 <style>
-:root{color-scheme:dark;--bg:#100d18;--panel:#1c1728;--line:#352746;--accent:#a879ff;--text:#f6f1ff;--muted:#a99bbd}
-*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 30%,#302044 0%,#171222 42%,#100d18 78%);color:var(--text);font:16px "Segoe UI",Arial,sans-serif;display:flex;align-items:center;justify-content:center;user-select:none}
-main{width:min(760px,calc(100% - 36px));text-align:center;margin:40px auto}.logo{font-size:clamp(42px,8vw,68px);font-weight:800;letter-spacing:9px;color:#e9dcff;text-shadow:0 0 32px #9b65ff55}.tagline{color:var(--muted);margin:8px 0 34px;font-size:15px}
-form{display:flex;gap:10px;padding:8px;background:#100d18;border:1px solid #59416f;border-radius:16px;box-shadow:0 12px 45px #0005}input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--text);font:16px "Segoe UI",Arial;padding:8px 12px;user-select:text}input::placeholder{color:#897d9b}button{border:0;border-radius:11px;background:#784cbd;color:white;padding:0 22px;font-weight:600;font-size:14px;cursor:pointer}button:hover{background:#9063d5}
-h2{font-size:13px;color:var(--muted);font-weight:600;text-align:left;margin:38px 0 14px 4px}.shortcuts{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.shortcut{min-height:88px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;background:#211a30;border:1px solid var(--line);border-radius:14px;color:var(--text);cursor:pointer}.shortcut:hover{border-color:var(--accent);background:#2b203d}
-.shortcut,button,form{transition:background-color .18s ease,border-color .18s ease,box-shadow .18s ease,transform .18s ease}
-.shortcut:hover{transform:translateY(-2px);box-shadow:0 8px 24px #0003}
-form:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px #a879ff22,0 12px 45px #0005}
-button:active,.shortcut:active{transform:scale(.98)}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
-.symbol{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:#382750;color:#d8c2ff;font-size:18px;font-weight:700}.shortcut span:last-child{font-size:13px}
-.footer{margin-top:34px;color:#756984;font-size:12px}
-@media(max-width:520px){.shortcuts{grid-template-columns:repeat(2,1fr)}form{gap:5px}button{padding:0 14px}}
+:root{color-scheme:dark;--bg:#100d15;--surface:#1b1523;--line:#382747;--accent:#a879ff;--text:#f4effa;--muted:#a99bb8}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:var(--bg);color:var(--text);font:15px "Segoe UI",Arial,sans-serif;display:flex;align-items:center;justify-content:center;user-select:none}
+main{width:min(700px,calc(100% - 36px));text-align:center;margin:40px auto}.logo{font-size:clamp(42px,8vw,64px);font-weight:750;letter-spacing:8px;color:#e9dcff}
+.tagline{color:var(--muted);margin:8px 0 32px;font-size:14px}form{display:flex;gap:8px;padding:6px;background:#17121e;border:1px solid #463452;border-radius:14px}form:focus-within{border-color:var(--accent)}
+input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--text);font:15px "Segoe UI",Arial;padding:9px 12px;user-select:text}input::placeholder{color:#897d98}
+button{border:0;border-radius:10px;background:#7448a8;color:white;padding:0 20px;font-weight:600;font-size:13px;cursor:pointer}button:hover{background:#8658bd}
+h2{font-size:11px;color:var(--muted);font-weight:650;letter-spacing:1.4px;text-align:left;margin:34px 0 13px 3px}.shortcuts{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.shortcut{min-height:82px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;background:var(--surface);border:1px solid var(--line);border-radius:12px;color:var(--text);cursor:pointer}.shortcut:hover{background:#241b30;border-color:#76549a}
+.symbol{width:29px;height:29px;border-radius:9px;display:grid;place-items:center;background:#342441;color:#d8c2ff;font-size:16px;font-weight:700}.shortcut span:last-child{font-size:12px}
+.footer{margin-top:30px;color:#756984;font-size:11px}@media(max-width:520px){.shortcuts{grid-template-columns:repeat(2,1fr)}form{gap:5px}button{padding:0 14px}}
 </style></head><body><main>
 <div class="logo">NEXORA</div><div class="tagline">Ваш интернет. Просто и удобно.</div>
 <form onsubmit="event.preventDefault();search()"><input id="q" aria-label="Поиск или адрес сайта" placeholder="Найти в интернете или ввести адрес сайта" autocomplete="off" autofocus><button type="submit">Найти</button></form>
