@@ -12,9 +12,9 @@ use std::{
         Arc,
     },
     thread::{self, JoinHandle},
-    time::Duration,
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
-use discord_rich_presence::{activity, DiscordIpc, DiscordIpcClient};
+use discord_rich_presence::{activity::{self, Timestamps}, DiscordIpc, DiscordIpcClient};
 use url::Url;
 use wry::{NewWindowResponse, Rect, WebView, WebViewBuilder};
 
@@ -23,6 +23,10 @@ const HOME: &str = "https://www.google.com";
 const DISCORD_APP_ID: &str = "1587461379055550556";
 
 fn start_discord_presence() -> (Arc<AtomicBool>, JoinHandle<()>) {
+    let started_at = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis() as i64;
     let running = Arc::new(AtomicBool::new(true));
     let worker_running = Arc::clone(&running);
 
@@ -34,7 +38,8 @@ fn start_discord_presence() -> (Arc<AtomicBool>, JoinHandle<()>) {
                 while worker_running.load(Ordering::SeqCst) {
                     let presence = activity::Activity::new()
                         .details("Использует NEXORA")
-                        .state("Просматривает интернет");
+                        .state("Просматривает интернет")
+                        .timestamps(Timestamps::new().start(started_at));
 
                     if client.set_activity(presence).is_err() {
                         break;
