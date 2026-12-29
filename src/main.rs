@@ -228,16 +228,32 @@ fn create_page(
             let _ = new_window_proxy.send_event(format!("new_window:{}", url));
             NewWindowResponse::Deny
         })
-        .with_visible(visible)
+        // Initialize WebView2 while visible: hidden-at-creation controllers can remain blank.
+        .with_visible(true)
         .with_bounds(Rect {
-            position: LogicalPosition::new(0.0, CHROME_HEIGHT).into(),
-            size: LogicalSize::new(width.max(320.0), (height - CHROME_HEIGHT).max(100.0)).into(),
+            position: if visible {
+                LogicalPosition::new(0.0, CHROME_HEIGHT).into()
+            } else {
+                LogicalPosition::new(-width.max(320.0) - 8.0, CHROME_HEIGHT).into()
+            },
+            size: if visible {
+                LogicalSize::new(width.max(320.0), (height - CHROME_HEIGHT).max(100.0)).into()
+            } else {
+                LogicalSize::new(1.0, 1.0).into()
+            },
         })
         .with_ipc_handler(move |request| {
             let _ = proxy.send_event(request.body().to_string());
         });
     let builder = if target == HOME { builder.with_html(START_HTML) } else { builder.with_url(target) };
     let view = builder.build_as_child(window)?;
+    if !visible {
+        let _ = view.set_visible(false);
+        let _ = view.set_bounds(Rect {
+            position: LogicalPosition::new(0.0, CHROME_HEIGHT).into(),
+            size: LogicalSize::new(width.max(320.0), (height - CHROME_HEIGHT).max(100.0)).into(),
+        });
+    }
     Ok(Page { view, label: label_for_target(target), id: page_id, url: target.to_string() })
 }
 
@@ -294,6 +310,10 @@ fn main() -> wry::Result<()> {
                             let previous = active;
                             active = pages.len() - 1;
                             let _ = pages[active].view.set_visible(true);
+                            let _ = pages[active].view.set_bounds(Rect {
+                                position: LogicalPosition::new(0.0, CHROME_HEIGHT).into(),
+                                size: LogicalSize::new(last_size.0.max(320.0), (last_size.1 - CHROME_HEIGHT).max(100.0)).into(),
+                            });
                             let _ = pages[previous].view.set_visible(false);
                             window.request_redraw();
                             update_tab_ui(&chrome, &pages, active);
@@ -322,6 +342,10 @@ fn main() -> wry::Result<()> {
                             let previous = active;
                             active = pages.len() - 1;
                             let _ = pages[active].view.set_visible(true);
+                            let _ = pages[active].view.set_bounds(Rect {
+                                position: LogicalPosition::new(0.0, CHROME_HEIGHT).into(),
+                                size: LogicalSize::new(last_size.0.max(320.0), (last_size.1 - CHROME_HEIGHT).max(100.0)).into(),
+                            });
                             let _ = pages[previous].view.set_visible(false);
                             window.request_redraw();
                             update_tab_ui(&chrome, &pages, active);
@@ -362,6 +386,10 @@ fn main() -> wry::Result<()> {
                             let previous = active;
                             active = index;
                             let _ = pages[active].view.set_visible(true);
+                            let _ = pages[active].view.set_bounds(Rect {
+                                position: LogicalPosition::new(0.0, CHROME_HEIGHT).into(),
+                                size: LogicalSize::new(last_size.0.max(320.0), (last_size.1 - CHROME_HEIGHT).max(100.0)).into(),
+                            });
                             let _ = pages[previous].view.set_visible(false);
                             window.request_redraw();
                             update_tab_ui(&chrome, &pages, active);
@@ -380,6 +408,10 @@ fn main() -> wry::Result<()> {
                                     // Reveal the replacement tab before destroying the active WebView.
                                     let replacement = if index + 1 < pages.len() { index + 1 } else { index - 1 };
                                     let _ = pages[replacement].view.set_visible(true);
+                                    let _ = pages[replacement].view.set_bounds(Rect {
+                                        position: LogicalPosition::new(0.0, CHROME_HEIGHT).into(),
+                                        size: LogicalSize::new(last_size.0.max(320.0), (last_size.1 - CHROME_HEIGHT).max(100.0)).into(),
+                                    });
                                     pages.remove(index);
                                     active = if replacement > index { replacement - 1 } else { replacement };
                                 } else {
